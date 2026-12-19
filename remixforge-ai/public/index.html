@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="RemixForge AI transforms one idea into practical creative and product deliverables.">
+  <title>RemixForge AI — One Idea. Infinite Possibilities.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="glow glow-a"></div><div class="glow glow-b"></div>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-mark">R</span><span>REMIXFORGE<span class="brand-ai"> AI</span></span></a>
+    <a class="github-link" href="https://github.com" target="_blank" rel="noreferrer">Open source ↗</a>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <div class="eyebrow"><span class="pulse"></span> CREATIVE TRANSFORMATION ENGINE</div>
+      <h1>One idea.<br><span>Infinite possibilities.</span></h1>
+      <p class="hero-copy">Turn a rough thought into plans, product specs, campaigns, prompts and more — all from one workspace.</p>
+    </section>
+
+    <section class="workspace">
+      <div class="section-head"><div><span class="step">01</span><h2>Drop your idea</h2></div><span class="hint">Be messy. Start anywhere.</span></div>
+      <textarea id="idea" maxlength="2000" placeholder="Example: A platform that helps neighborhood shops sell online without technical skills..."></textarea>
+      <div class="counter"><span id="char-count">0</span>/2000</div>
+
+      <div class="section-head outputs-head"><div><span class="step">02</span><h2>Choose what to create</h2></div><button id="select-all" class="text-button">Select all</button></div>
+      <div class="mode-grid">
+        <label class="mode-card"><input type="checkbox" value="website" checked><span class="mode-icon">⌘</span><b>Website concept</b><small>Pages, sections & direction</small></label>
+        <label class="mode-card"><input type="checkbox" value="app" checked><span class="mode-icon">▦</span><b>App concept</b><small>Flows, screens & MVP</small></label>
+        <label class="mode-card"><input type="checkbox" value="business"><span class="mode-icon">↗</span><b>Business plan</b><small>Customer, model & launch</small></label>
+        <label class="mode-card"><input type="checkbox" value="social"><span class="mode-icon">✳</span><b>Social content</b><small>Hooks & post ideas</small></label>
+        <label class="mode-card"><input type="checkbox" value="marketing"><span class="mode-icon">◎</span><b>Marketing campaign</b><small>Positioning & KPIs</small></label>
+        <label class="mode-card"><input type="checkbox" value="prompts"><span class="mode-icon">✧</span><b>AI prompt pack</b><small>Reusable structured prompts</small></label>
+        <label class="mode-card wide"><input type="checkbox" value="developer" checked><span class="mode-icon">⌘</span><b>Developer specification</b><small>User stories, architecture & acceptance criteria</small></label>
+      </div>
+      <button id="generate" class="generate"><span>✦</span> Forge my idea <span class="arrow">→</span></button>
+      <p class="privacy-note">Your idea is sent to the configured AI provider only when you enable a server API key. Demo mode works without one.</p>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="results-section" class="results-section" hidden>
+      <div class="results-title"><div><span class="step">03</span><h2>Your transformations</h2></div><button id="copy-all" class="text-button">Copy all</button></div>
+      <div id="results" class="results"></div>
+    </section>
+    <footer><span>REMIXFORGE AI</span><span>Built for ideas that deserve to exist.</span></footer>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
