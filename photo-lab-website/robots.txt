@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mamunsarker1.github.io/background-removal-service/photo-lab-website/sitemap.xml
