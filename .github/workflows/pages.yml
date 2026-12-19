@@ -1,0 +1,17 @@
+name: Pages validate
+
+"on":
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Pages files
+        run: |
+          test -f index.html
+          echo "Pages files present"
