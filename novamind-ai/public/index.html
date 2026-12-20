@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NovaMind AI</title>
+<meta name="description" content="NovaMind AI — ChatGPT-style AI chat for everyone. English + Bengali.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#212121;--panel:#171717;--panel2:#2f2f2f;--text:#ececec;--muted:#b4b4b4;--border:#ffffff1a;--accent:#7c5cff;--user:#2f2f2f;--input:#2f2f2f}
+html[data-theme=light]{--bg:#fff;--panel:#f9f9f9;--panel2:#ececec;--text:#0d0d0d;--muted:#666;--border:#00000014;--user:#f4f4f4;--input:#fff}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;background:var(--bg);color:var(--text);height:100dvh;display:flex;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+#sidebar{width:260px;background:var(--panel);display:flex;flex-direction:column;padding:12px;gap:10px;flex-shrink:0;transition:margin .25s}
+#sidebar.hide{margin-left:-260px}
+.logo{display:flex;align-items:center;gap:10px;padding:6px 4px;font-weight:700;font-size:19px}
+.logo .dot{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#7c5cff,#00c2ff);display:grid;place-items:center;color:#fff;font-size:17px}
+.logo small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+#newChat{width:100%;text-align:left;padding:11px 12px;border-radius:10px;font-weight:600}
+#newChat:hover,#chatList button:hover,.sidebtn:hover{background:var(--panel2)}
+#search{width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);outline:none}
+#chatList{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+#chatList button{text-align:left;padding:10px 12px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#chatList button.active{background:var(--panel2)}
+.sidebtn{width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:14px}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border)}
+header b{font-size:17px}header span{color:var(--muted);font-size:13px}
+.iconbtn{width:38px;height:38px;border-radius:10px;font-size:18px}
+.iconbtn:hover{background:var(--panel2)}
+#msgs{flex:1;overflow-y:auto;padding:24px 16px}
+.wrap{max-width:768px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+#welcome{text-align:center;margin-top:11vh}
+#welcome h1{font-size:32px;margin-bottom:10px}
+#welcome p{color:var(--muted);margin-bottom:26px}
+.sugg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;text-align:left}
+.sugg button{border:1px solid var(--border);border-radius:14px;padding:14px;font-size:14px;line-height:1.5}
+.sugg button:hover{background:var(--panel2)}
+.msg{display:flex;gap:12px;line-height:1.65;font-size:16px;white-space:pre-wrap;word-break:break-word}
+.msg.user{justify-content:flex-end}
+.msg.user .bubble{background:var(--user);padding:10px 16px;border-radius:20px;max-width:80%}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#7c5cff,#00c2ff);color:#fff;display:grid;place-items:center;flex-shrink:0;font-size:14px;font-weight:700}
+.msg .body{flex:1;min-width:0;padding-top:4px}
+.actions{display:flex;gap:4px;margin-top:6px}
+.actions button{font-size:13px;color:var(--muted);padding:5px 9px;border-radius:8px}
+.actions button:hover{background:var(--panel2);color:var(--text)}
+pre{background:#0006;border:1px solid var(--border);border-radius:12px;padding:12px;overflow-x:auto;font-size:13px;margin:8px 0;white-space:pre}
+.typing{display:inline-flex;gap:5px;padding:8px 0}
+.typing i{width:8px;height:8px;border-radius:50%;background:var(--muted);animation:b 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+footer{padding:10px 16px 16px}
+.composer{max-width:768px;margin:0 auto;background:var(--input);border:1px solid var(--border);border-radius:26px;display:flex;align-items:flex-end;gap:6px;padding:8px;box-shadow:0 4px 24px #0003}
+textarea{flex:1;background:none;border:0;outline:none;color:var(--text);font:inherit;resize:none;max-height:180px;padding:9px 8px;line-height:1.5}
+.round{width:38px;height:38px;border-radius:50%;flex-shrink:0;font-size:17px}
+.round:hover{background:var(--panel2)}
+#send{background:var(--text);color:var(--bg);font-weight:700}
+#send:disabled{opacity:.35}
+.note{max-width:768px;margin:8px auto 0;text-align:center;font-size:12px;color:var(--muted)}
+dialog{border:1px solid var(--border);border-radius:18px;background:var(--panel);color:var(--text);padding:22px;width:min(460px,92vw);margin:auto}
+dialog::backdrop{background:#0008}
+dialog h2{margin-bottom:6px}dialog p{color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:14px}
+dialog label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
+dialog input,dialog textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none;font:inherit}
+.drow{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.btn{padding:10px 16px;border-radius:10px;background:var(--panel2);font-weight:600}
+.btn.primary{background:var(--accent);color:#fff}
+#overlay{display:none}
+@media(max-width:760px){
+ #sidebar{position:fixed;z-index:30;height:100dvh;box-shadow:4px 0 24px #0006}
+ #overlay.show{display:block;position:fixed;inset:0;background:#0007;z-index:20}
+ #welcome h1{font-size:26px}.msg.user .bubble{max-width:88%}
+}
+</style>
+</head>
+<body>
+<div id="overlay"></div>
+<aside id="sidebar">
+  <div class="logo"><div class="dot">N</div><div>NovaMind AI<small>English · বাংলা</small></div></div>
+  <button id="newChat">✎&nbsp; New chat</button>
+  <input id="search" placeholder="Search chats…">
+  <div id="chatList"></div>
+  <button class="sidebtn" id="loginBtn">👤&nbsp; Login / Sign up</button>
+  <button class="sidebtn" id="toolsBtn">🧩&nbsp; Plugins / Tools</button>
+  <button class="sidebtn" id="memoryBtn">🧠&nbsp; Memory</button>
+  <button class="sidebtn" id="plansBtn">💎&nbsp; Plans / Upgrade</button>
+  <button class="sidebtn" id="codeBtn">▶&nbsp; Run Python code</button>
+  <button class="sidebtn" id="themeBtn">🌙&nbsp; Dark / Light</button>
+  <button class="sidebtn" id="settingsBtn">⚙️&nbsp; Settings (API key)</button>
+</aside>
+<main>
+  <header>
+    <button class="iconbtn" id="menuBtn" title="Menu">☰</button>
+    <b>NovaMind AI</b><span id="modeLabel">Demo mode</span>
+    <div style="flex:1"></div>
+    <button class="iconbtn" id="speakToggle" title="Voice replies on/off">🔇</button>
+  </header>
+  <div id="msgs"><div class="wrap" id="wrap"></div></div>
+  <footer>
+    <div id="attachPreview" style="max-width:768px;margin:0 auto 8px"></div>
+    <div class="composer">
+      <button class="round" id="plusBtn" title="Tools">＋</button>
+      <button class="round" id="attachBtn" title="Attach file/image">📎</button>
+      <input type="file" id="fileInput" hidden>
+      <button class="round" id="micBtn" title="Voice input">🎤</button>
+      <textarea id="input" rows="1" placeholder="Message NovaMind AI…  (বাংলায়ও লিখতে পারেন)"></textarea>
+      <button class="round" id="send" title="Send">↑</button>
+    </div>
+    <div class="note">Demo mode answers are limited. Add your own API key in Settings for real AI. Chats are saved on the server (SQLite).</div>
+  </footer>
+</main>
+
+<dialog id="settings">
+  <h2>Settings</h2>
+  <p>Add an OpenAI-compatible API key for real AI answers. The key is stored on the server only and is never shown back in the browser.</p>
+  <label>API Base URL</label><input id="apiBase" placeholder="https://api.openai.com/v1">
+  <label>API Key <span id="keyState" style="color:var(--muted);font-weight:400"></span></label>
+  <input id="apiKey" type="password" placeholder="sk-… (leave blank to keep current)">
+  <label>Search API URL (use {q})</label><input id="searchUrl" placeholder="https://api.tavily.com/search?q={q}">
+  <label>Search API Key <span id="searchKeyState" style="color:var(--muted);font-weight:400"></span></label><input id="searchKey" type="password" placeholder="search key">
+  <label>Model</label><input id="apiModel" placeholder="gpt-4o-mini">
+  <div class="drow">
+    <button class="btn" id="removeKey">Remove key</button>
+    <button class="btn" id="closeSettings">Close</button>
+    <button class="btn primary" id="saveSettings">Save</button>
+  </div>
+</dialog>
+
+<dialog id="codeDlg">
+  <h2>Run Python</h2>
+  <p>Runs on the server with a 5-second limit. For local/personal use — see README sandbox notes before exposing publicly.</p>
+  <textarea id="codeInput" rows="7" spellcheck="false">print("Hello from NovaMind AI!")
+for i in range(1, 6):
+    print(i, i * i)</textarea>
+  <pre id="codeOut" style="display:none"></pre>
+  <div class="drow">
+    <button class="btn" id="closeCode">Close</button>
+    <button class="btn primary" id="runCode">▶ Run</button>
+  </div>
+</dialog>
+
+<dialog id="loginDlg"><h2 id="loginTitle">Login</h2><p>Local account — password hashed (PBKDF2) in SQLite.</p>
+<label>Name</label><input id="authName" placeholder="Your name">
+<label>Email</label><input id="authEmail" type="email" placeholder="you@example.com">
+<label>Password</label><input id="authPw" type="password" placeholder="6+ characters">
+<div class="drow"><button class="btn" id="logoutBtn">Logout</button><button class="btn" id="closeLogin">Close</button>
+<button class="btn" id="registerBtn">Sign up</button><button class="btn primary" id="doLogin">Login</button></div></dialog>
+
+<dialog id="toolsDlg"><h2>🧩 Plugins / Tools</h2><p>Tap a tool to use it.</p><div id="toolsList"></div>
+<div class="drow"><button class="btn" onclick="toolsDlg.close()">Close</button></div></dialog>
+
+<dialog id="memoryDlg"><h2>🧠 Memory</h2><p>Login করে memory যোগ করুন। চ্যাটে "remember …" বললেও সেভ হবে।</p>
+<div id="memoryList"></div><label>New memory</label><input id="memoryInput" placeholder="e.g. I live in Sirajganj">
+<div class="drow"><button class="btn" onclick="memoryDlg.close()">Close</button><button class="btn primary" id="addMemory">Add</button></div></dialog>
+
+<dialog id="plansDlg"><h2>💎 Plans</h2><p>Demo checkout — no real payment is charged. Real billing needs Stripe/Paddle/bKash account.</p>
+<div id="plansList" style="display:grid;gap:10px"></div>
+<div class="drow"><button class="btn" onclick="plansDlg.close()">Close</button></div></dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+let chats=[], currentId=null, messages=[], speakOn=false, busy=false, user=null;
+const token=()=>localStorage.getItem('novamind_token')||'';
+const esc=s=>s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+async function api(path,opts={}){
+  const r=await fetch(path,{headers:{'Content-Type':'application/json',...(token()?{Authorization:'Bearer '+token()}:{})},...opts});
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.status);
+  return r.json();
+}
+async function loadChats(){
+  chats=await api('/api/chats');
+  const q=$('search').value.trim().toLowerCase();
+  $('chatList').innerHTML=chats.filter(c=>!q||c.title.toLowerCase().includes(q))
+    .map(c=>`<button class="${c.id===currentId?'active':''}" data-id="${c.id}">${esc(c.title)}</button>`).join('')
+    ||'<div style="color:var(--muted);font-size:13px;padding:8px">No chats yet</div>';
+  document.querySelectorAll('#chatList button').forEach(b=>b.onclick=()=>openChat(b.dataset.id));
+}
+async function openChat(id){
+  const c=await api('/api/chats/'+id);
+  currentId=id;messages=c.messages;render();loadChats();closeSidebarMobile();
+}
+async function newChat(){
+  const c=await api('/api/chats',{method:'POST',body:'{}'});
+  currentId=c.id;messages=[];render();loadChats();closeSidebarMobile();$('input').focus();
+}
+function render(){
+  const w=$('wrap');
+  if(!messages.length){
+    w.innerHTML=`<div id="welcome"><h1>How can I help you today?</h1>
+    <p>Ask in English or বাংলায় — anything you like.</p>
+    <div class="sugg">
+      <button data-q="What can you do?">💡 What can you do?</button>
+      <button data-q="একটা ছোট্ট বিড়ালের গল্প বলো">🐱 একটা ছোট্ট বিড়ালের গল্প বলো</button>
+      <button data-q="Write a short poem about rain">🌧️ Write a short poem about rain</button>
+      <button data-q="25 * 4 + 10 = ?">🧮 25 * 4 + 10 = ?</button>
+    </div></div>`;
+    w.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>send(b.dataset.q));
+    return;
+  }
+  w.innerHTML=messages.map((m,i)=>m.role==='user'
+    ?`<div class="msg user"><div class="bubble">${esc(m.content)}</div></div>`
+    :`<div class="msg"><div class="avatar">N</div><div class="body"><div>${esc(m.content)}</div>
+      <div class="actions"><button data-copy="${i}">📋 Copy</button><button data-speak="${i}">🔊 Listen</button>${i===messages.length-1?'<button data-regen="1">↻ Regenerate</button>':''}</div></div></div>`
+  ).join('');
+  w.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(messages[+b.dataset.copy].content);b.textContent='✓ Copied'});
+  w.querySelectorAll('[data-speak]').forEach(b=>b.onclick=()=>speak(messages[+b.dataset.speak].content));
+  const r=w.querySelector('[data-regen]');if(r)r.onclick=regenerate;
+  $('msgs').scrollTop=$('msgs').scrollHeight;
+}
+async function send(text){
+  text=(text??$('input').value).trim();if(!text||busy)return;
+  if(!currentId)await newChat();
+  busy=true;$('send').disabled=true;
+  messages.push({role:'user',content:text});
+  $('input').value='';autoGrow();render();
+  const t=document.createElement('div');
+  t.className='msg';t.innerHTML='<div class="avatar">N</div><div class="body"><span class="typing"><i></i><i></i><i></i></span></div>';
+  $('wrap').appendChild(t);$('msgs').scrollTop=$('msgs').scrollHeight;
+  try{
+    const reply=await api(`/api/chats/${currentId}/messages`,{method:'POST',body:JSON.stringify({content:text})});
+    t.querySelector('.body').innerHTML='<div></div>';
+    const box=t.querySelector('.body div'), full=reply.content;
+    const step=Math.max(1,Math.ceil(full.length/120));
+    for(let i=0;i<full.length;i+=step){box.textContent=full.slice(0,i+step);$('msgs').scrollTop=$('msgs').scrollHeight;await new Promise(r=>setTimeout(r,12));}
+    messages.push(reply);
+    if(speakOn)speak(full);
+  }catch(e){
+    messages.push({role:'assistant',content:'⚠️ '+e.message});
+  }
+  busy=false;$('send').disabled=false;render();loadChats();
+}
+async function regenerate(){
+  if(busy||messages.length<2)return;
+  const lastUser=[...messages].reverse().find(m=>m.role==='user');
+  if(!lastUser)return;
+  // remove last assistant + user locally, resend (server keeps history; simple approach)
+  messages=messages.slice(0,-2);render();send(lastUser.content);
+}
+function speak(text){
+  if(!('speechSynthesis' in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text.replace(/[*#`]/g,''));
+  u.lang=/[\u0980-\u09FF]/.test(text)?'bn-BD':'en-US';
+  speechSynthesis.speak(u);
+}
+$('speakToggle').onclick=()=>{speakOn=!speakOn;$('speakToggle').textContent=speakOn?'🔊':'🔇';if(!speakOn)speechSynthesis?.cancel()};
+$('micBtn').onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){alert('Voice input needs Chrome.');return}
+  const r=new SR();r.lang='bn-BD';
+  $('micBtn').textContent='🔴';
+  r.onresult=e=>{$('input').value=e.results[0][0].transcript;autoGrow();send()};
+  r.onend=r.onerror=()=>$('micBtn').textContent='🎤';
+  r.start();
+};
+$('attachBtn').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=async()=>{
+  const f=$('fileInput').files[0];if(!f)return;
+  const fd=new FormData();fd.append('file',f);
+  try{
+    if(f.type.startsWith('image/')){$('attachPreview').innerHTML=`<img src="${URL.createObjectURL(f)}" style="max-width:220px;border-radius:14px;border:1px solid var(--border)">`}
+    const r=await fetch('/api/upload',{method:'POST',body:fd,headers:token()?{Authorization:'Bearer '+token()}:{}});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);
+    send(`📎 Uploaded file: ${d.name} (${Math.round(d.size/1024)} KB) — ${location.origin}${d.url}`);
+  }catch(e){alert('Upload failed: '+e.message)}
+  $('fileInput').value='';
+};
+function autoGrow(){const t=$('input');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,180)+'px'}
+$('input').addEventListener('input',autoGrow);
+$('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+$('send').onclick=()=>send();
+$('newChat').onclick=newChat;
+$('search').oninput=loadChats;
+$('themeBtn').onclick=()=>{
+  const h=document.documentElement;
+  h.dataset.theme=h.dataset.theme==='dark'?'light':'dark';
+  localStorage.setItem('novamind_theme',h.dataset.theme);
+};
+document.documentElement.dataset.theme=localStorage.getItem('novamind_theme')||'dark';
+function closeSidebarMobile(){if(innerWidth<=760){$('sidebar').classList.add('hide');$('overlay').classList.remove('show')}}
+$('menuBtn').onclick=()=>{const s=$('sidebar');s.classList.toggle('hide');$('overlay').classList.toggle('show',!s.classList.contains('hide'))};
+$('overlay').onclick=closeSidebarMobile;
+if(innerWidth<=760)$('sidebar').classList.add('hide');
+async function refreshMode(){
+  try{const h=await api('/api/health');$('modeLabel').textContent=h.mode==='ai'?'AI mode':'Demo mode';}catch{}
+}
+$('settingsBtn').onclick=async()=>{
+  const s=await api('/api/settings');
+  $('apiBase').value=s.api_base;$('apiModel').value=s.model;$('apiKey').value='';$('searchUrl').value=s.search_api_url||'';$('searchKey').value='';$('searchKeyState').textContent=s.has_search_key?'(key saved ✓)':'(no key yet)';
+  $('keyState').textContent=s.has_key?'(key saved ✓)':'(no key yet)';
+  $('settings').showModal();
+};
+$('saveSettings').onclick=async()=>{
+  const body={api_base:$('apiBase').value.trim(),model:$('apiModel').value.trim(),search_api_url:$('searchUrl').value.trim()};if($('searchKey').value.trim())body.search_api_key=$('searchKey').value.trim();
+  if($('apiKey').value.trim())body.api_key=$('apiKey').value.trim();
+  await api('/api/settings',{method:'POST',body:JSON.stringify(body)});
+  $('settings').close();refreshMode();
+};
+$('removeKey').onclick=async()=>{
+  await api('/api/settings',{method:'POST',body:JSON.stringify({api_key:''})});
+  $('settings').close();refreshMode();
+};
+$('closeSettings').onclick=()=>$('settings').close();
+$('codeBtn').onclick=()=>$('codeDlg').showModal();
+$('closeCode').onclick=()=>$('codeDlg').close();
+$('runCode').onclick=async()=>{
+  $('codeOut').style.display='block';$('codeOut').textContent='Running…';
+  try{
+    const d=await api('/api/run',{method:'POST',body:JSON.stringify({code:$('codeInput').value})});
+    $('codeOut').textContent=(d.stdout||'')+(d.stderr?'\n[stderr]\n'+d.stderr:'')+`\n[exit ${d.exit_code}]`;
+  }catch(e){$('codeOut').textContent='⚠️ '+e.message}
+};
+async function refreshUser(){try{const d=await api('/api/me');user=d.user;$('loginBtn').innerHTML=user?`👤&nbsp; ${esc(user.name)} (${user.plan})`:'👤&nbsp; Login / Sign up'}catch{}}
+async function auth(mode){try{const d=await api('/api/auth/'+mode,{method:'POST',body:JSON.stringify({name:$('authName').value,email:$('authEmail').value,password:$('authPw').value})});
+localStorage.setItem('novamind_token',d.token);$('loginDlg').close();await refreshUser();currentId=null;messages=[];render();loadChats();alert('Welcome, '+d.user.name+'!')}catch(e){alert(e.message)}}
+$('loginBtn').onclick=()=>$('loginDlg').showModal();
+$('closeLogin').onclick=()=>$('loginDlg').close();
+$('doLogin').onclick=()=>auth('login');$('registerBtn').onclick=()=>auth('register');
+$('logoutBtn').onclick=async()=>{await api('/api/auth/logout',{method:'POST',body:'{}'}).catch(()=>{});localStorage.removeItem('novamind_token');$('loginDlg').close();refreshUser();loadChats()};
+async function openTools(){const list=await api('/api/plugins');
+$('toolsList').innerHTML=list.map(t=>`<button class="sidebtn" data-tool="${t.id}"><b>${t.name}</b><br><small style="color:var(--muted)">${t.desc}</small></button>`).join('');
+$('toolsList').querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{const t=b.dataset.tool;$('toolsDlg').close();
+ if(t==='code')$('codeDlg').showModal();else if(t==='memory')openMemory();
+ else if(t==='image'||t==='file')$('fileInput').click();else if(t==='voice')$('micBtn').click();
+ else if(t==='web-search'){const q=prompt('Search the web:');if(q)webSearch(q)}});
+$('toolsDlg').showModal()}
+async function webSearch(q){try{const d=await api('/api/search',{method:'POST',body:JSON.stringify({query:q})});
+ send('🌐 Web search: '+q+'\n'+(d.note||JSON.stringify(d.results).slice(0,1500)))}catch(e){alert(e.message)}}
+$('toolsBtn').onclick=openTools;$('plusBtn').onclick=openTools;
+async function openMemory(){if(!user){$('loginDlg').showModal();return}
+ const list=await api('/api/memories');
+ $('memoryList').innerHTML=list.length?list.map(m=>`<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)"><span style="flex:1">${esc(m.text)}</span><button class="btn" data-del="${m.id}">Delete</button></div>`).join(''):'<p>No memories yet.</p>';
+ $('memoryList').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await api('/api/memories/'+b.dataset.del,{method:'DELETE'});openMemory()});
+ $('memoryDlg').showModal()}
+$('memoryBtn').onclick=openMemory;
+$('addMemory').onclick=async()=>{if(!$('memoryInput').value.trim())return;await api('/api/memories',{method:'POST',body:JSON.stringify({text:$('memoryInput').value})});$('memoryInput').value='';openMemory()};
+$('plansBtn').onclick=async()=>{const plans=await api('/api/plans');
+ $('plansList').innerHTML=plans.map(pl=>`<div style="border:1px solid var(--border);border-radius:14px;padding:14px"><b>${pl.name}</b> — ${pl.price}<ul style="margin:8px 0 10px 18px;color:var(--muted);font-size:14px">${pl.features.map(f=>'<li>'+f+'</li>').join('')}</ul><button class="btn primary" data-plan="${pl.id}">${user&&user.plan===pl.id?'Current plan':'Choose '+pl.name}</button></div>`).join('');
+ $('plansList').querySelectorAll('[data-plan]').forEach(b=>b.onclick=async()=>{if(!user){$('plansDlg').close();$('loginDlg').showModal();return}
+  const d=await api('/api/subscribe',{method:'POST',body:JSON.stringify({plan:b.dataset.plan})});alert(d.note);refreshUser();$('plansDlg').close()});
+ $('plansDlg').showModal()};
+(async()=>{await refreshUser();await loadChats();refreshMode();if(chats.length)openChat(chats[0].id);else render();})();
+</script>
+</body>
+</html>

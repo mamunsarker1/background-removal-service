@@ -1,0 +1,5 @@
+data/
+uploads/*
+!uploads/.gitkeep
+.env
+__pycache__/
