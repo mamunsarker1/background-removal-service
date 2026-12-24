@@ -80,3 +80,19 @@ credit free (Dec 2026 থেকে; আগে $1 ছিল)। এই ছোট 
 - `Dockerfile`, `railway.json` — Railway deploy
 - `render.yaml`, `Procfile` — Render বিকল্প
 - `.env.example` — কোন env লাগবে তার নমুনা (আসল token এখানে নয়!)
+
+## Google Drive থেকে video/image (নতুন)
+1. Video/image Google Drive-এ upload করুন।
+2. File-এ **Share → General access → Anyone with the link** করুন
+   (না হলে বট download করতে পারবে না)।
+3. Share link-টা Railway Variables-এ বসান:
+   - একটা হলে `VIDEO_URL` = Drive share link
+   - একাধিক হলে `VIDEO_URLS` = comma দিয়ে সব Drive link
+     (প্রতিবার complete হলে পরেরটা যাবে, rotation)
+4. বট Drive link-কে direct download link-এ বদলে Telegram-এ পাঠায়;
+   Telegram URL থেকে নিতে না পারলে বট নিজে download করে upload করে —
+   **আসল Drive link user দেখতে পায় না**।
+5. `protect_content` চালু: Telegram-এ forward/save বন্ধ।
+6. **৩০ মিনিট পর শুধু Telegram message-টা delete হয়; Drive-এর আসল
+   file delete হয় না**, আপনার Drive-এ থেকেই যায়।
+7. সীমা: file সর্বোচ্চ 50MB (Telegram bot upload limit)।

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """MonikaKabirVideoBot — free cloud version (Railway / Render).
-Env vars: BOT_TOKEN, CHANNEL1, GROUP2, VIDEO_URL or VIDEO_FILE_ID,
-DELETE_MINUTES (default 30), YOUTUBE_URL, PORT (health server).
+Env vars: BOT_TOKEN, CHANNEL1, GROUP2, VIDEO_URL / VIDEO_URLS (Google Drive
+share links supported) or VIDEO_FILE_ID, DELETE_MINUTES (default 30),
+YOUTUBE_URL, PORT (health server).
 Stdlib only. Polling mode; health HTTP server on $PORT for cloud platforms.
 """
 import json, os, re, sqlite3, sys, threading, time
@@ -23,12 +24,54 @@ CFG = {
     "token": os.environ.get("BOT_TOKEN", "").strip(),
     "channel1_id": _ch1[0], "channel1_url": _ch1[1],
     "group2_id": _g2[0], "group2_url": _g2[1],
-    "video": os.environ.get("VIDEO_FILE_ID", "").strip() or os.environ.get("VIDEO_URL", "").strip(),
+    "video_file_id": os.environ.get("VIDEO_FILE_ID", "").strip(),
     "delete_minutes": max(1, int(os.environ.get("DELETE_MINUTES", "30") or 30)),
 }
 YOUTUBE_URL = os.environ.get("YOUTUBE_URL", "https://youtube.com/@PlayVerse-USA?sub_confirmation=1")
 DB_PATH = os.environ.get("DB_PATH", "/tmp/bot.db")
 BOT_USERNAME = ""
+
+# ------------------------------------------------------------- media ---
+def split_urls(raw):
+    """VIDEO_URLS: comma / semicolon / newline / space separated list."""
+    return [u.strip() for u in re.split(r"[,;\s]+", raw or "") if u.strip()]
+
+def drive_direct_url(url):
+    """Google Drive share link -> direct download link.
+    Supports /file/d/ID/view, open?id=ID, uc?id=ID, docs.google.com/.../d/ID.
+    File must be shared 'Anyone with the link'. Returns url unchanged if
+    it is not a Drive link."""
+    m = re.search(r"(?:drive|docs)\.google\.com/(?:file/d/|document/d/|spreadsheets/d/|presentation/d/)([A-Za-z0-9_-]{10,})", url)
+    if not m:
+        m = re.search(r"(?:drive|docs)\.google\.com/[^?]*\?(?:[^#]*&)?id=([A-Za-z0-9_-]{10,})", url)
+    if not m:
+        return url
+    fid = m.group(1)
+    # usercontent host + confirm=t skips the large-file virus-scan page
+    return f"https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t"
+
+def media_list():
+    """Ordered media sources: VIDEO_URLS rotation, else VIDEO_URL,
+    else VIDEO_FILE_ID. Drive links converted to direct download."""
+    urls = split_urls(os.environ.get("VIDEO_URLS", ""))
+    if not urls and os.environ.get("VIDEO_URL", "").strip():
+        urls = [os.environ["VIDEO_URL"].strip()]
+    if urls:
+        return [drive_direct_url(u) for u in urls]
+    if CFG["video_file_id"]:
+        return [CFG["video_file_id"]]
+    return []
+
+def media_kind(source, content_type=""):
+    ct = (content_type or "").lower()
+    if ct.startswith("image/"):
+        return "photo"
+    if ct.startswith("video/"):
+        return "video"
+    path = urllib.parse.urlparse(source).path.lower()
+    if path.endswith((".jpg", ".jpeg", ".png", ".webp", ".gif")):
+        return "photo"
+    return "video"
 
 # ------------------------------------------------------------------- api ---
 def api(method, data=None, files=None):
@@ -39,12 +82,13 @@ def api(method, data=None, files=None):
         for k, v in (data or {}).items():
             body += (f"--{boundary}\r\nContent-Disposition: form-data; "
                      f'name="{k}"\r\n\r\n{v}\r\n').encode()
-        for k, path in files.items():
+        for k, spec in files.items():
+            path, ctype = spec if isinstance(spec, tuple) else (spec, "video/mp4")
             with open(path, "rb") as fh:
                 content = fh.read()
             body += (f"--{boundary}\r\nContent-Disposition: form-data; "
                      f'name="{k}"; filename="{os.path.basename(path)}"\r\n'
-                     f"Content-Type: video/mp4\r\n\r\n").encode() + content + b"\r\n"
+                     f"Content-Type: {ctype}\r\n\r\n").encode() + content + b"\r\n"
         body += f"--{boundary}--\r\n".encode()
         req = urllib.request.Request(
             url, data=body,
@@ -84,6 +128,9 @@ with db_lock:
         message_id INTEGER, user_id INTEGER, delete_at INTEGER,
         done INTEGER DEFAULT 0, created_at INTEGER);
     """)
+    cols = [r[1] for r in db.execute("PRAGMA table_info(users)")]
+    if "deliveries" not in cols:
+        db.execute("ALTER TABLE users ADD COLUMN deliveries INTEGER DEFAULT 0")
     db.commit()
 
 
@@ -184,39 +231,85 @@ def schedule_delete(chat, message_id, uid):
     return delete_at
 
 
+def download_media(url):
+    """Download media (e.g. Drive direct link) to /tmp, max 50MB
+    (Telegram bot upload limit). Returns (path, content_type)."""
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip()
+        if "text/html" in ctype:
+            raise RuntimeError("Drive file public নয় — 'Anyone with the link' share করুন")
+        data = r.read(50 * 1024 * 1024 + 1)
+    if len(data) > 50 * 1024 * 1024:
+        raise RuntimeError("file 50MB-এর বড় — Telegram bot পাঠাতে পারবে না")
+    ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp",
+           "image/gif": ".gif"}.get(ctype, ".mp4")
+    path = f"/tmp/media-{uuid.uuid4().hex}{ext}"
+    with open(path, "wb") as fh:
+        fh.write(data)
+    return path, ctype or "video/mp4"
+
+
 def deliver_video(chat, uid):
+    sources = media_list()
+    if not sources:
+        send(chat, "🎬 সব ধাপ complete! কিন্তু video সেট করা নেই — "
+                   "admin VIDEO_URL / VIDEO_URLS / VIDEO_FILE_ID env সেট করুন।")
+        return
+    # rotation: প্রতিবার complete হলে পরের video/image (VIDEO_URLS থাকলে)
     with db_lock:
-        db.execute("UPDATE users SET completed=1, step='done' WHERE user_id=?",
-                   (uid,))
+        row = db.execute("SELECT deliveries FROM users WHERE user_id=?",
+                         (uid,)).fetchone()
+        idx = (row["deliveries"] if row else 0) % len(sources)
+        db.execute("UPDATE users SET completed=1, step='done', "
+                   "deliveries=COALESCE(deliveries,0)+1 WHERE user_id=?", (uid,))
         db.commit()
-    caption = (f"🎬 আপনার ভিডিও! ⏰ {CFG['delete_minutes']} মিনিট পর এটা "
-               "auto delete হয়ে যাবে।")
-    video = CFG.get("video", "")
+    source = sources[idx]
+    caption = (f"🎬 আপনার ভিডিও! ⏰ {CFG['delete_minutes']} মিনিট পর এই "
+               "message-টা auto delete হয়ে যাবে।")
     msg_id = None
+    tmp_path = None
     try:
-        if video and os.path.exists(video):
-            r = api("sendVideo", {"chat_id": chat, "caption": caption},
-                    {"video": video})
-        elif video:
-            # VIDEO_URL (https) অথবা VIDEO_FILE_ID — দুটোই sendVideo নেয়
-            r = api("sendVideo",
-                    {"chat_id": chat, "video": video, "caption": caption,
-                     "protect_content": "true"})
-            if not r.get("ok"):      # URL থেকে Telegram নিতে না পারলে link
-                r = send(chat, f"{caption}\n{video}")
-        else:
-            send(chat, "🎬 সব ধাপ complete! কিন্তু video সেট করা নেই — "
-                       "admin VIDEO_URL / VIDEO_FILE_ID env সেট করুন।")
-            return
+        if os.path.exists(source):            # local file path
+            kind = media_kind(source)
+            method = "sendPhoto" if kind == "photo" else "sendVideo"
+            field = "photo" if kind == "photo" else "video"
+            r = api(method, {"chat_id": chat, "caption": caption,
+                             "protect_content": "true"}, {field: source})
+        elif source.startswith("http"):
+            kind = media_kind(source)
+            method = "sendPhoto" if kind == "photo" else "sendVideo"
+            field = "photo" if kind == "photo" else "video"
+            # 1) Telegram নিজে URL থেকে নিক (Drive direct link সহ)
+            r = api(method, {"chat_id": chat, field: source,
+                             "caption": caption, "protect_content": "true"})
+            if not r.get("ok"):
+                # 2) বট নিজে download করে upload করুক (Drive link user
+                #    দেখতে পায় না; raw link কখনো পাঠানো হয় না)
+                tmp_path, ctype = download_media(source)
+                kind = media_kind(source, ctype)
+                method = "sendPhoto" if kind == "photo" else "sendVideo"
+                field = "photo" if kind == "photo" else "video"
+                r = api(method, {"chat_id": chat, "caption": caption,
+                                 "protect_content": "true"},
+                        {field: (tmp_path, ctype)})
+        else:                                  # VIDEO_FILE_ID
+            r = api("sendVideo", {"chat_id": chat, "video": source,
+                                  "caption": caption,
+                                  "protect_content": "true"})
         if not r.get("ok"):
-            raise RuntimeError(r.get("description", "sendVideo failed"))
+            raise RuntimeError(r.get("description", "send failed"))
         msg_id = r["result"]["message_id"]
     except Exception as e:
         print("deliver_video error:", e)
         send(chat, "⚠️ ভিডিও পাঠাতে সমস্যা হয়েছে। একটু পরে আবার Done "
                    "বাটনে চাপ দিন।")
         return
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
     if msg_id:
+        # শুধু Telegram message delete হয়; Drive-এর আসল file থেকে যায়
         schedule_delete(chat, msg_id, uid)
     send(chat, "🎉 অভিনন্দন! সব ধাপ complete।")
 
@@ -271,6 +364,10 @@ def handle_message(m):
     u = m["from"]
     chat = m["chat"]["id"]
     ensure_user(u)
+    if m.get("photo"):
+        send(chat, "🖼 এই photo-র file_id:\n<code>" +
+             m["photo"][-1]["file_id"] + "</code>")
+        return
     if m.get("video"):   # admin video পাঠালে file_id ফেরত দেয় (VIDEO_FILE_ID-এর জন্য)
         send(chat, "🎬 এই video-র file_id:\n<code>" +
              m["video"]["file_id"] + "</code>\nRailway-তে VIDEO_FILE_ID env-এ বসান।")
