@@ -2,7 +2,7 @@
 
 বট চলবে cloud-এ ২৪ ঘণ্টা, ফোনে Termux খোলা রাখতে হবে না।
 Flow: Facebook post → Telegram channel join (যাচাই) → YouTube @PlayVerse-USA
-Subscribe → দ্বিতীয় Telegram group join (যাচাই) → **I will check / Done** →
+Subscribe → দ্বিতীয় Telegram group join (যাচাই, `GROUP2` খালি থাকলে এই ধাপ বাদ) → **I will check / Done** →
 video private chat-এ → **৩০ মিনিট পর auto delete**।
 
 ## কোনটা বেছে নিলাম: Railway (Free)
@@ -41,8 +41,8 @@ credit free (Dec 2026 থেকে; আগে $1 ছিল)। এই ছোট 
 3. **New Project → Deploy from GitHub repo** → ওই repo বেছে নিন।
 4. Service তৈরি হলে **Variables** tab-এ এইগুলো বসান:
    - `BOT_TOKEN` = BotFather-এর পুরো token
-   - `CHANNEL1` = `@আপনারchannel`
-   - `GROUP2` = `@আপনারgroup`
+   - `CHANNEL1` = `@MonikaKabir000`
+   - `GROUP2` = `@আপনারgroup` (optional — খালি রাখলে দ্বিতীয় join ধাপ বাদ)
    - `VIDEO_URL` = video-র সরাসরি mp4 link
      (অথবা `VIDEO_FILE_ID`, নিচে দেখুন)
    - `DELETE_MINUTES` = `30`

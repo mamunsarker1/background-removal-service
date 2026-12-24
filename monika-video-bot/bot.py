@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """MonikaKabirVideoBot — free cloud version (Railway / Render).
-Env vars: BOT_TOKEN, CHANNEL1, GROUP2, VIDEO_URL / VIDEO_URLS (Google Drive
+Env vars: BOT_TOKEN, CHANNEL1 (default @MonikaKabir000), GROUP2 (optional;
+empty = skip second join step), VIDEO_URL / VIDEO_URLS (Google Drive
 share links supported) or VIDEO_FILE_ID, DELETE_MINUTES (default 30),
 YOUTUBE_URL, PORT (health server).
 Stdlib only. Polling mode; health HTTP server on $PORT for cloud platforms.
@@ -12,13 +13,15 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 def parse_chat_ref(raw):
     raw = (raw or "").strip()
+    if not raw:
+        return "", ""
     if re.fullmatch(r"-?\d+", raw):
         return raw, ""
     m = re.search(r"(?:t\.me/|@)([A-Za-z0-9_]{4,})", raw)
     name = m.group(1) if m else raw.lstrip("@")
     return "@" + name, "https://t.me/" + name
 
-_ch1 = parse_chat_ref(os.environ.get("CHANNEL1", ""))
+_ch1 = parse_chat_ref(os.environ.get("CHANNEL1") or "@MonikaKabir000")
 _g2 = parse_chat_ref(os.environ.get("GROUP2", ""))
 CFG = {
     "token": os.environ.get("BOT_TOKEN", "").strip(),
@@ -177,12 +180,18 @@ def step1(chat, uid):
                      "url": CFG["channel1_url"]}])
     btn.append([{"text": "✅ Join করেছি — যাচাই করো",
                  "callback_data": "check1"}])
-    send(chat,
-         "🎬 <b>ভিডিওটা পেতে ৪টা ধাপ শেষ করুন:</b>\n"
-         "1️⃣ Telegram channel-এ Join\n"
-         "2️⃣ YouTube Subscribe\n"
-         "3️⃣ আরেকটা Telegram group-এ Join\n"
-         "4️⃣ Done — ভিডিও আপনার কাছে চলে যাবে\n\n"
+    if CFG.get("group2_id"):
+        steps = ("🎬 <b>ভিডিওটা পেতে ৪টা ধাপ শেষ করুন:</b>\n"
+                 "1️⃣ Telegram channel-এ Join\n"
+                 "2️⃣ YouTube Subscribe\n"
+                 "3️⃣ আরেকটা Telegram group-এ Join\n"
+                 "4️⃣ Done — ভিডিও আপনার কাছে চলে যাবে\n\n")
+    else:
+        steps = ("🎬 <b>ভিডিওটা পেতে ৩টা ধাপ শেষ করুন:</b>\n"
+                 "1️⃣ Telegram channel-এ Join\n"
+                 "2️⃣ YouTube Subscribe\n"
+                 "3️⃣ Done — ভিডিও আপনার কাছে চলে যাবে\n\n")
+    send(chat, steps +
          "<b>ধাপ ১:</b> channel-এ join করে যাচাই বাটনে চাপ দিন।", btn)
 
 
@@ -211,8 +220,9 @@ def step3(chat, uid):
 
 def step4(chat, uid):
     set_step(uid, "step4")
+    done_no = "৩" if CFG.get("group2_id") else "২"
     send(chat,
-         "✅ ধাপ ৩ complete!\n\n<b>ধাপ ৪:</b> সব ঠিক আছে কিনা আমি যাচাই করব। "
+         f"✅ ধাপ {done_no} complete!\n\n<b>শেষ ধাপ:</b> সব ঠিক আছে কিনা আমি যাচাই করব। "
          "নিচের বাটনে চাপ দিন — সব complete হলে ভিডিওটা সরাসরি আপনার এই "
          "chat-এ চলে যাবে।\n"
          f"⏰ ভিডিওটা {CFG['delete_minutes']} মিনিট পর auto delete হয়ে "
@@ -322,7 +332,7 @@ def final_check(chat, uid):
     if not row["yt_done"]:
         send(chat, "❌ ধাপ ২ বাকি: YouTube Subscribe ধাপটা Done করা হয়নি।")
         return step2(chat, uid)
-    if not joined(CFG.get("group2_id", ""), uid):
+    if CFG.get("group2_id") and not joined(CFG["group2_id"], uid):
         send(chat, "❌ ধাপ ৩ বাকি: দ্বিতীয় Telegram group-এ join পাইনি।")
         return step3(chat, uid)
     deliver_video(chat, uid)
@@ -348,7 +358,10 @@ def handle_callback(cq):
         with db_lock:
             db.execute("UPDATE users SET yt_done=1 WHERE user_id=?", (uid,))
             db.commit()
-        step3(chat, uid)
+        if CFG.get("group2_id"):
+            step3(chat, uid)
+        else:
+            step4(chat, uid)
     elif data == "check3":
         if joined(CFG.get("group2_id", ""), uid):
             step4(chat, uid)
