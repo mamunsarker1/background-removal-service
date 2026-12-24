@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: monikakabir-video-bot
+    runtime: docker
+    plan: free
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: CHANNEL1
+        sync: false
+      - key: GROUP2
+        sync: false
+      - key: VIDEO_URL
+        sync: false
+      - key: DELETE_MINUTES
+        value: "30"
